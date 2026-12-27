@@ -273,12 +273,23 @@ body[data-festival="birthday"] .hero{border-color:#9e6397}
       </div>
     </section>
     <nav id="tabs" aria-label="게임 메뉴">
-      <button data-t="home">홈</button><button data-t="team">선수단</button><button data-t="shop">상점</button><button data-t="rank">랭킹</button><button data-t="wc">월드컵</button><button data-t="events">이벤트</button>
+      <button data-t="home">홈</button><button data-t="team">선수단</button><button data-t="shop">상점</button><button data-t="rank">랭킹</button><button data-t="wc">월드컵</button>
     </nav>
     <div class="statusline"><span id="info"></span><button id="cupBtn">🏆 월드컵</button></div>
     <div id="view"></div>
     <details><summary>조작법 보기</summary><p>선수를 누른 뒤 다른 선수를 누르면 자리를 바꿔요.<br>키보드: 방향키 이동, Z 태클, N 몸싸움, C 개인기, X 패스, 골키퍼 V 롱킥, B 숏킥, Shift 질주, 스페이스 길게 눌러 슛 충전</p><p>모바일에서는 화면의 이동 패드와 동작 버튼을 사용하세요.</p></details>
   </main>
+</div>
+<div id="codeModal" class="modal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+    <button id="closeCode" class="close" aria-label="닫기">×</button>
+    <h2 id="codeTitle">코드 입력</h2>
+    <form id="codeForm">
+      <label>접근 코드<input id="codeInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required placeholder="숫자 코드 입력"></label>
+      <div class="modal-actions"><button class="accent" type="submit">확인</button></div>
+    </form>
+    <p id="codeMessage" role="status"></p>
+  </div>
 </div>
 <div id="profileModal" class="modal" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
@@ -578,13 +589,7 @@ function eventCheckIn(id){
  const coins=checkInCoins(def);pr.days.push(day);writeEventProgress(p.key,pr);data.coin+=coins;
  save();news='출석 완료! +'+coins+'코인';menu();
 }
-function eventRecord(win,draw){
- if(god()||bribe||dirty||data.boost||machineAffectsMatch())return;
- for(const def of EVENT_DEFS){const p=eventPeriod(def);if(!p.active)continue;
-  const pr=eventProgress(p.key);pr.played++;if(win)pr.wins++;pr.goals+=Math.max(0,sc[0]||0);
-  writeEventProgress(p.key,pr);
- }
-}
+function eventRecord(win,draw){}
 function missionValue(pr,m){return m.metric==='days'?pr.days.length:pr[m.metric]}
 function claimEvent(id,missionId){
  const def=EVENT_DEFS.find(d=>d.id===id);if(!def||eventPreview||live||machineCalendarTest())return;
@@ -649,7 +654,8 @@ function autoSeason(){
  return selected==='auto'?[3,3,0,0,0,1,1,1,2,2,2,3][gameNow().getMonth()]:ids.indexOf(selected);
 }
 function autoSeasonName(){return ['봄','여름','가을','겨울'][autoSeason()]}
-function autoFestival(){
+function autoFestival(){return null;
+
  const forced=machineFestival();if(forced!=='auto')return forced==='none'?null:forced;
  return EVENT_DEFS.find(d=>!d.monthly&&eventPeriod(d).active)?.id||null;
 }
@@ -815,7 +821,7 @@ function renderMachineControls(parent){
  const calendar=group('달력 · 시즌');
  input(calendar,'clock','테스트 날짜와 시간 (비우면 자동)','datetime-local');
  select(calendar,'season','계절',[['auto','자동'],['spring','봄'],['summer','여름'],['autumn','가을'],['winter','겨울']]);
- select(calendar,'festival','축제 배경',[['auto','날짜에 따라 자동'],['none','항상 끄기'],['christmas','크리스마스'],['halloween','할로윈'],['birthday','개발자 생일']]);
+
  const graphics=group('경기장 · 그래픽');
  select(graphics,'quality','화질',[['auto','자동'],['low','성능 우선'],['balanced','균형'],['high','고화질']]);
  select(graphics,'weather','날씨 효과',[['auto','자동'],['none','없음'],['snow','눈'],['leaves','낙엽'],['confetti','색종이']]);
@@ -835,7 +841,7 @@ function renderMachineControls(parent){
   const f=new FormData(form),clock=String(f.get('clock')||''),offset=clock?new Date(clock).getTime()-Date.now():null;
   if(offset!==null&&!Number.isFinite(offset)){news='날짜와 시간을 확인해 주세요.';return menu()}
   const was=machineAffectsMatch();
-  machine={clock,clockOffset:offset,season:f.get('season'),festival:f.get('festival'),weather:f.get('weather'),
+  machine={clock,clockOffset:offset,season:f.get('season'),festival:'auto',weather:f.get('weather'),
    quality:f.get('quality'),crowd:f.has('crowd'),brightness:Number(f.get('brightness')),volume:Number(f.get('volume')),
    duration:Number(f.get('duration')),level:f.get('level')};
   if(live&&(was||machineAffectsMatch()))dirty=true;
@@ -849,7 +855,7 @@ const forms={'4-4-2':[[-15,20],[-5,20],[5,20],[15,20],[-15,11],[-5,11],[5,11],[1
 const P=(n,g,o,k)=>({n,g,o,k});
 let data={coin:1000,form:'2-2',own:[P('조현우','R',70,'GK'),P('황희찬','R',71,'F'),P('이재성','R',70,'F'),P('황인범','R',70,'F'),P('조규성','R',68,'F'),P('설영우','R',67,'F')],line:[0,1,2,3,4]};
 try{const d=JSON.parse(localStorage.getItem(profileKey()));if(d&&d.own)data=d}catch(e){}
-const save=()=>{try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}queueCloudSave()};
+const save=()=>{if(admin)return;try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}queueCloudSave()};
 let admin=false,rival=76,combo=0,playing=false,live=false,tab='home',sel=null,news='';
 function card(p,on,fn,role){const b=document.createElement('button');b.className='card '+p.g+(on?' sel':'');
  b.innerHTML=`<b>${p.o}</b>${p.n}<br>${PN[posOf(p)]}${role&&role!==PN[posOf(p)]?' ⚠️':''}<br>${{R:'일반',SR:'희귀',L:'전설'}[p.g]}`;if(p.event)b.insertAdjacentHTML('beforeend','<small class="event-tag">이벤트 전용</small>');b.onclick=fn;return b}
@@ -948,13 +954,13 @@ function menu(){document.body.dataset.screen=tab;syncAutoTheme(); refreshProfile
  document.querySelectorAll('#tabs button').forEach(b=>b.className=b.dataset.t==tab?'on':'');
  $('go').textContent=live?'경기로 돌아가기':'경기 시작';
  $('cupBtn').style.display=live?'none':'';$('cupBtn').textContent='🏆 월드컵 '+(data.wc&&!data.wc.over?ROUNDS[data.wc.r]+' vs '+wcFoe():'새 대회 시작');
- if(tab=='events'){renderEvents(v);return} if(tab=='home'){v.innerHTML='<div class="feature-grid"><button class="feature" data-open="team"><i>01</i><strong>선수단 편성</strong><small>포메이션과 드림팀 구성</small></button><button class="feature" data-open="shop"><i>02</i><strong>선수 팩</strong><small>카드를 열고 전력 강화</small></button><button class="feature" data-open="rank"><i>03</i><strong>랭킹</strong><small>승리하고 등급 올리기</small></button><button class="feature" data-open="wc"><i>04</i><strong>월드컵</strong><small>세계 무대에 도전</small></button></div>';v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{tab=b.dataset.open;menu()});eventHomeBanner(v);return} 
+ if(tab=='events'){tab='home';return menu()} if(tab=='home'){v.innerHTML='<div class="feature-grid"><button class="feature" data-open="team"><i>01</i><strong>선수단 편성</strong><small>포메이션과 드림팀 구성</small></button><button class="feature" data-open="shop"><i>02</i><strong>선수 팩</strong><small>카드를 열고 전력 강화</small></button><button class="feature" data-open="rank"><i>03</i><strong>랭킹</strong><small>승리하고 등급 올리기</small></button><button class="feature" data-open="wc"><i>04</i><strong>월드컵</strong><small>세계 무대에 도전</small></button></div>';v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{tab=b.dataset.open;menu()});return} 
  if(tab=='wc'){v.innerHTML=wcView();return}
  if(tab=='rank'){const r=rec(),k=TIERS.filter(t=>r.rp>=t[0]).length-1,next=TIERS[k+1];
   v.innerHTML=`<h2>${TIERS[k][1]} ${r.rp}점</h2><p>${next?next[1]+'까지 '+(next[0]-r.rp)+'점':'최고 등급!'}<br>${r.w}승 ${r.d}무 ${r.l}패, 현재 ${r.streak}연승 (최고 ${r.best})</p><h3>명경기 TOP 10</h3><p>${r.log.map((g,i)=>`${i+1}. ${g.t} (${g.d})`).join('<br>')||'아직 기록이 없어요.'}</p><h3>득점 랭킹</h3><p>${Object.entries(r.scorers).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([n,c],i)=>`${i+1}. ${n} ${c}골`).join('<br>')||'아직 골이 없어요.'}</p>`;renderCloudLeaderboard(v);return}
  if(tab=='admin'){const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
   const done=t=>{news=t;save();menu()};
-  const lock=document.createElement('button');lock.textContent='관리자 메뉴 닫기';lock.onclick=()=>{if(live&&(machineAffectsMatch()||god()||bribe))dirty=true;admin=false;resetMachine();full=false;cheat=false;bribe=false;risk=.2;power();refreshMachineRuntime();eventPreview=null;document.getElementById('adminTab')?.remove();tab='home';menu()};v.append(lock);renderMachineControls(v);eventAdminControls(v);
+  const lock=document.createElement('button');lock.textContent='관리자 메뉴 닫기';lock.onclick=()=>{location.reload()};v.append(lock);renderMachineControls(v);
   row([btn('+10000 코인',()=>{data.coin+=10000;done('코인 지급')}),
    btn('모든 선수 99',()=>{const have=new Map(data.own.map(p=>[p.n,p]));for(const k in names)for(const g of['L','SR','R'])for(const n of[...names[k][g],...((extra[k]||{})[g]||[])]){const o=have.get(n);if(o)o.o=Math.max(o.o,99);else{const x=P(n,g,99,k);data.own.push(x);have.set(n,x)}}data.boost=true;done(`${data.own.length}명 지급`)}),btn('모든 선수 200',()=>{const have=new Map(data.own.map(p=>[p.n,p]));for(const k in names)for(const g of['L','SR','R'])for(const n of[...names[k][g],...((extra[k]||{})[g]||[])]){const o=have.get(n);if(o)o.o=200;else{const x=P(n,g,200,k);data.own.push(x);have.set(n,x)}}data.boost=true;done(`${data.own.length}명 200 지급`)}),
    btn('상대 능력치 '+rival,()=>{dirty=true;rival=rival>=96?56:rival+10;men.forEach(a=>{if(a.t)a.o=rival});done('상대 '+rival)}),
@@ -962,7 +968,7 @@ function menu(){document.body.dataset.screen=tab;syncAutoTheme(); refreshProfile
    btn('남은 시간 +60초',()=>{if(live){time+=60;dirty=true}done(live?'시간 추가':'경기 중에만 돼요.')}),
    btn('우리 골 +1',()=>{if(live){sc[0]++;dirty=true}done(live?'득점 추가':'경기 중에만 돼요.')}),
    btn(cheat?'👑 완전 매수 끄기':'👑 완전 매수 켜기 (무료)',()=>{cheat=!cheat;power();done(cheat?'완전 매수: 적발 0%, 판정 반전, VAR 무한':'완전 매수를 껐어요.')}),
-   btn('데이터 초기화',()=>{if(!confirm('현재 계정의 저장 데이터를 초기화할까요?'))return;try{localStorage.removeItem(profileKey())}catch(e){}location.reload()})],v);[[bribe?'🤫 심판 매수 완료':'💰 심판 매수 (10000코인)',()=>{if(bribe)return;if(data.coin<10000)news='코인이 부족해요.';else{data.coin-=10000;bribe=true;news='심판이 우리 편이 됐어요.'}}],
+   btn('테스트 종료 및 기록 복원',()=>location.reload())],v);[[bribe?'🤫 심판 매수 완료':'💰 심판 매수 (10000코인)',()=>{if(bribe)return;if(data.coin<10000)news='코인이 부족해요.';else{data.coin-=10000;bribe=true;news='심판이 우리 편이 됐어요.'}}],
  [`📉 적발 확률 ${god()?0:Math.round(risk*100)}% (5000코인에 -5%)`,()=>{if(god()||risk<=.051)news='더 줄일 수 없어요.';else if(data.coin<5000)news='코인이 부족해요.';else{data.coin-=5000;risk-=.05}}],
  [god()?'👑 완전 매수 중':`👑 완전 매수 (${HUGE}원)`,()=>{if(god())return;if(data.coin<Number(HUGE))news='코인이 부족해요.';else{data.coin-=Number(HUGE);full=true;power()}}]
 ].forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();save();menu()};v.append(b)});return}
@@ -1484,6 +1490,59 @@ onkeydown=e=>{if(!playing)return;if(e.code=='Space'||e.code.startsWith('Arrow'))
  if(e.code=='Space'&&active()&&ball.own==me)charge=.01;if(e.code=='KeyX')pass();if(e.code=='KeyV')longKick();if(e.code=='KeyB')shortKick();if(e.code=='KeyZ')tackle();if(e.code=='KeyN')bump();if(e.code=='KeyC')skill()};
 onkeyup=e=>{keys[e.code]=0;if(e.code=='Space')release()};
 
+// Local practice controls. This code never grants database permissions.
+const practiceCodeHash='034844abaa7cdeef68b13dcc080ed4a7a5f5bcc82f3babc79cf4091ab05b74e4';
+let codeBuffer='',codeTimer,playerTaps=0,tapTimer,codeChecking=false;
+function atHome(){
+ return !live&&document.body.dataset.screen==='home'&&$('draft').style.display!=='none'&&$('profileModal').hidden;
+}
+async function unlockArenaCode(code){
+ if(!atHome()||codeChecking)return false;
+ codeChecking=true;
+ try{
+  if(!window.crypto?.subtle)throw Error('보안 연결 또는 최신 브라우저에서 열어 주세요.');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code));
+  const hex=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+  if(hex!==practiceCodeHash||!atHome())return false;
+  admin=true;
+  if(!$('adminTab')){
+   const b=document.createElement('button');b.id='adminTab';b.dataset.t='admin';b.textContent='관리자';
+   b.onclick=()=>{eventPreview=null;tab='admin';sel=null;menu()};$('tabs').append(b);
+  }
+  $('codeModal').hidden=true;$('codeInput').value='';
+  tab='admin';sel=null;menu();return true;
+ }finally{codeChecking=false}
+}
+document.addEventListener('keydown',async e=>{
+ if(!atHome()||!$('codeModal').hidden||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select'))return;
+ if(!/^\d$/.test(e.key)){if(e.key==='Escape')codeBuffer='';return}
+ clearTimeout(codeTimer);codeBuffer=(codeBuffer+e.key).slice(-12);
+ codeTimer=setTimeout(()=>codeBuffer='',5000);
+ if(codeBuffer.length===12){const code=codeBuffer;codeBuffer='';try{await unlockArenaCode(code)}catch(err){console.warn(err.message)}}
+});
+function openCodeEntry(){
+ if(!atHome())return;
+ $('codeModal').hidden=false;$('codeInput').value='';$('codeMessage').textContent='';$('codeInput').focus();
+}
+function closeCodeEntry(){$('codeModal').hidden=true;$('codeInput').value='';$('heroPlayer').focus()}
+function tapPlayer(){
+ if(!atHome())return;
+ clearTimeout(tapTimer);playerTaps++;tapTimer=setTimeout(()=>playerTaps=0,1800);
+ if(playerTaps>=3){playerTaps=0;openCodeEntry()}
+}
+$('heroPlayer').addEventListener('click',tapPlayer);
+$('heroPlayer').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapPlayer()}});
+$('closeCode').onclick=closeCodeEntry;
+$('codeModal').addEventListener('click',e=>{if(e.target===$('codeModal'))closeCodeEntry()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('codeModal').hidden)closeCodeEntry()});
+$('codeForm').onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  if(!await unlockArenaCode($('codeInput').value.trim())){
+   $('codeMessage').textContent='코드가 일치하지 않아요.';$('codeInput').select();
+  }
+ }catch(err){$('codeMessage').textContent=err.message}
+};
+
 setupCloud();
 </script></body></html>
-
