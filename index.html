@@ -784,7 +784,7 @@ function autoSeason(){
 }
 function autoSeasonName(){return ['봄','여름','가을','겨울'][autoSeason()]}
 let festPreview=null;
-function autoFestival(){return EVENT_DEFS.find(d=>!d.monthly&&eventPeriod(d).active)?.id||null}
+function autoFestival(){const forced=machineFestival();return forced==='auto'?(EVENT_DEFS.find(d=>!d.monthly&&eventPeriod(d).active)?.id||null):forced==='none'?null:forced}
 const festivalNames={christmas:'크리스마스',halloween:'할로윈',birthday:'개발자 생일'};
 function festivalIllustration(id){
  let art='';
@@ -896,7 +896,7 @@ function defaultMachine(){
 let machine=defaultMachine(),currentMatchDuration=120;
 function gameNow(){return machine.clockOffset!==null?new Date(Date.now()+machine.clockOffset):new Date()}
 function machineSeason(){return machine.season}
-function machineFestival(){return 'auto'}
+function machineFestival(){return machine.festival}
 function machineCalendarTest(){return machine.clockOffset!==null}
 function machineLevel(){return machine.level!=='auto'?Number(machine.level):null}
 function machineMatchSeconds(){return machine.duration}
@@ -950,7 +950,7 @@ function renderMachineControls(parent){
  const calendar=group('달력과 계절');
 
  select(calendar,'season','계절',[['auto','자동'],['spring','봄'],['summer','여름'],['autumn','가을'],['winter','겨울']]);
- select(calendar,'festival','이벤트',[['auto','자동'],['none','없음'],['christmas','크리스마스'],['halloween','할로윈'],['birthday','개발자 생일'],['monthly','월초 축제']]);
+ select(calendar,'festival','이벤트',[['auto','자동'],['none','없음'],['christmas','크리스마스'],['halloween','할로윈'],['birthday','개발자 생일']]);
  const graphics=group('경기장과 소리');
  select(graphics,'quality','화질',[['auto','자동'],['low','성능 우선'],['balanced','균형'],['high','고화질']]);
  select(graphics,'weather','날씨',[['auto','자동'],['none','없음'],['snow','눈'],['leaves','낙엽'],['confetti','색종이']]);
@@ -1626,6 +1626,7 @@ function normalizeMachine(p){
  const choices={season:['auto','spring','summer','autumn','winter'],weather:['auto','none','snow','leaves','confetti'],
   quality:['auto','low','balanced','high'],level:['auto','0','1','2','3']};
  for(const [k,values] of Object.entries(choices))if(values.includes(p[k]))d[k]=p[k];
+ if(['auto','none','christmas','halloween','birthday'].includes(p.festival))d.festival=p.festival;
  if([60,120,180,240].includes(p.duration))d.duration=p.duration;
  if(typeof p.crowd==='boolean')d.crowd=p.crowd;
  if(Number.isFinite(p.brightness))d.brightness=Math.max(.6,Math.min(1.4,p.brightness));
