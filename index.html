@@ -285,7 +285,7 @@ button{font-family:system-ui,'Malgun Gothic',sans-serif;font-weight:600;border-r
       </div>
     </section>
     <nav id="tabs" aria-label="게임 메뉴">
-      <button data-t="home">홈</button><button data-t="team">선수단</button><button data-t="shop">상점</button><button data-t="rank">랭킹</button><button data-t="wc">월드컵</button>
+      <button data-t="home">홈</button><button data-t="team">선수단</button><button data-t="shop">상점</button><button data-t="rank">랭킹</button><button data-t="wc">월드컵</button><button data-t="events">이벤트</button><button id="adminEntry" data-t="admin">관리자</button>
     </nav>
     <div class="statusline"><span id="info"></span><button id="cupBtn"> 월드컵</button></div>
     <div id="view"></div>
@@ -377,7 +377,7 @@ refreshProfile();
 </script>
 <script>
 // Supabase Auth and versioned cloud saves. Only the publishable key is in the client.
-let globalAdmin=false,settingsRevision=0,settingsLoading=false,settingsWrite=false;
+let globalAdmin=false,adminSessionToken=null,settingsRevision=0,settingsLoading=false,settingsWrite=false;
 const CLOUD_URL='https://zyzssmfsevekpjawlerr.supabase.co';
 const CLOUD_KEY='sb_publishable_qMzliJn_BF_uu0I4qGikVg_m0fIB9N0';
 const CLOUD_SESSION='neonArena.cloud.session.v1';
@@ -544,13 +544,13 @@ async function renderCloudLeaderboard(parent){
 
 // Recurring events use the device's local calendar.
 const EVENT_DEFS=[
- {id:'christmas',title:'크리스마스',icon:'',month:11,day:20,days:17,color:'#ff6868',accent:'#70e6ae',
+ {id:'christmas',title:'크리스마스',icon:'',month:11,day:15,days:24,color:'#ff6868',accent:'#70e6ae',
   players:[['설야 루카','F'],['루돌프 렌','GK']]},
- {id:'halloween',title:'할로윈',icon:'',month:9,day:25,days:7,color:'#ff9a42',accent:'#c78aff',
+ {id:'halloween',title:'할로윈',icon:'',month:9,day:20,days:12,color:'#ff9a42',accent:'#c78aff',
   players:[['호박 카이','F'],['유령 제로','GK']]},
- {id:'birthday',title:'개발자 생일',icon:'',month:7,day:24,days:1,color:'#e98bdc',accent:'#ffe27d',
+ {id:'birthday',title:'개발자 생일',icon:'',month:7,day:20,days:9,color:'#e98bdc',accent:'#ffe27d',
   players:[['노바 에이스','F'],['루미 베가','GK']]},
- {id:'monthly',title:'매월 1일 축제',icon:'',monthly:true,days:1,color:'#5ad8ff',accent:'#c5fa46',
+ {id:'monthly',title:'매월 1일 축제',icon:'',monthly:true,days:3,color:'#5ad8ff',accent:'#c5fa46',
   players:[['월초 제트','F']],retired:['루나 키퍼']}
 ];
 // 매월 축제: 받을 때마다 보유하지 않은 새 선수 이름을 계속 생성
@@ -638,35 +638,24 @@ function eventProgress(key){
 }
 function writeEventProgress(key,progress){data.events??={};data.events[key]=progress}
 function eventDayKey(d){return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
-function eventCheckIn(id){
- const def=EVENT_DEFS.find(d=>d.id===id);if(!def||eventPreview||live)return;
- const adminFree=isAdmin();
- if(!adminFree&&machineCalendarTest())return;
- const now=gameNow(),p=eventPeriod(def,now);if(!adminFree&&!p.active)return;
- const pr=eventProgress(p.key),day=eventDayKey(now);if(!adminFree&&pr.days.includes(day))return;
- if(adminFree&&pr.days.includes(day)){news='이미 오늘 출석했어요.';return menu()}
- const coins=checkInCoins(def);pr.days.push(day);writeEventProgress(p.key,pr);data.coin+=coins;
- try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}
- news=(adminFree?'[관리자] ':'')+'출석 완료! +'+coins+'코인';menu();
-}
 const isAdmin=()=>admin||globalAdmin;
-const canSeeEvents=()=>false; // 항상 이벤트 탭 표시 (예정 이벤트 포함)
-function syncEventTab(){document.getElementById("eventTab")?.remove()}
-function eventRecord(win,draw){return;
- // 달력 조작 테스트만 제외하고, 관리자 포함 모든 경기에서 이벤트 진행도 반영
- if(machineCalendarTest()&&!isAdmin())return;
- const scored=Array.isArray(goals)&&goals.length?goals.length:Math.max(0,(typeof sc!=='undefined'&&sc?sc[0]:0)||0);
- for(const def of EVENT_DEFS){
-  const p=eventPeriod(def);if(!p.active)continue;
-  const pr=eventProgress(p.key);
-  pr.played=(pr.played||0)+1;
-  if(win)pr.wins=(pr.wins||0)+1;
-  pr.goals=(pr.goals||0)+scored;
+const canSeeEvents=()=>true;
+function syncEventTab(){}
+function eventCheckIn(id){
+ const d=EVENT_DEFS.find(x=>x.id===id),now=gameNow();if(!d||live||admin||machineCalendarTest())return;
+ const p=eventPeriod(d,now),pr=eventProgress(p.key),day=eventDayKey(now);
+ if(!p.active||pr.days.includes(day))return;
+ pr.days.push(day);writeEventProgress(p.key,pr);data.coin+=checkInCoins(d);save();news='출석 보상을 받았습니다.';menu();
+}
+function eventRecord(win,draw){
+ if(admin||data.boost||dirty||god()||bribe||machineCalendarTest())return;
+ for(const d of EVENT_DEFS){
+  const p=eventPeriod(d);if(!p.active)continue;
+  const pr=eventProgress(p.key);pr.played++;if(win)pr.wins++;pr.goals+=Math.max(0,sc?.[0]||0);
   writeEventProgress(p.key,pr);
  }
- try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}
 }
-function missionValue(pr,m){return m.metric==='days'?pr.days.length:pr[m.metric]}
+function missionValue(pr,m){return m.metric==='days'?pr.days.length:pr[m.metric]||0}
 function grantEventPlayer(def,id,index,periodKey){
  const grade=def.monthly?'SR':'L',ovr=def.monthly?85:92;
  let name,kind;
@@ -685,116 +674,52 @@ function grantEventPlayer(def,id,index,periodKey){
  if(old){old.o=Math.min(200,Math.max(old.o,ovr)+5);old.g=old.g==='L'||grade==='L'?'L':old.g;old.event=id;return name+' 강화'}
  const player=P(name,grade,ovr,kind);player.event=id;data.own.push(player);return name+' 획득';
 }
-function claimEvent(id,missionId,silent){
- const def=EVENT_DEFS.find(d=>d.id===id);if(!def||eventPreview||live)return false;
- const adminFree=isAdmin();
- if(!adminFree&&machineCalendarTest())return false;
- const mission=missionsFor(def).find(m=>m.id===missionId);if(!mission)return false;
- const p=eventPeriod(def),pr=eventProgress(p.key);
- if(pr.claims[mission.id])return false;
- if(!adminFree&&(!p.active||missionValue(pr,mission)<mission.target))return false;
- const parts=[];
- if(mission.coins){data.coin+=mission.coins;parts.push('+'+mission.coins+'코인')}
- if(mission.player!==undefined&&mission.player!==null){
-  const r=grantEventPlayer(def,id,mission.player,p.key);if(r)parts.push(r);
- }
- // admin: if mission has no player but event still has unclaimed player slots, still only grant defined mission rewards
- pr.claims[mission.id]=true;writeEventProgress(p.key,pr);
- try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}
- if(!silent){news=(adminFree?'[관리자] ':'')+(parts.join(' · ')||'보상 수령');menu()}
- return true;
-}
-function claimAllEventRewards(id){
- if(live||eventPreview||!isAdmin())return;
- const def=EVENT_DEFS.find(d=>d.id===id);if(!def)return;
- const p=eventPeriod(def),pr=eventProgress(p.key),day=eventDayKey(gameNow());
- // 출석 코인
- if(!pr.days.includes(day)){pr.days.push(day);data.coin+=checkInCoins(def)}
- writeEventProgress(p.key,pr);
- // 모든 미션 보상 (코인+선수)
- for(const m of missionsFor(def))claimEvent(id,m.id,true);
- // 미션에 없는 이벤트 전용 선수도 전부 지급 (매월 축제는 이번 달 신규 1명)
- const plist=eventPlayers(def,p.key),got=[];
- plist.forEach((_,i)=>{const r=grantEventPlayer(def,id,i,p.key);if(r)got.push(r)});
- try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}
- news='[관리자] '+def.title+' · 출석·미션·전용 선수 전부 지급 ('+plist.map(x=>x[0]).join(', ')+')';
- menu();
+
+function claimEvent(id,missionId){
+ const d=EVENT_DEFS.find(x=>x.id===id);if(!d||live||admin||machineCalendarTest())return;
+ const p=eventPeriod(d),pr=eventProgress(p.key),m=missionsFor(d).find(x=>x.id===missionId);
+ if(!p.active||!m||pr.claims[m.id]||missionValue(pr,m)<m.target)return;
+ let reward='';if(m.coins){data.coin+=m.coins;reward=m.coins+'코인'}
+ if(m.player!==undefined)reward=grantEventPlayer(d,id,m.player,p.key)||reward;
+ pr.claims[m.id]=true;writeEventProgress(p.key,pr);save();news=reward+' 보상 수령';menu();
 }
 function eventHomeBanner(parent){
  const list=EVENT_DEFS.map(d=>({d,p:eventPeriod(d)})).sort((a,b)=>Number(b.p.active)-Number(a.p.active)||a.p.start-b.p.start);
  const {d,p}=list[0],b=document.createElement('button');b.className='event-banner';b.dataset.event=d.id;b.dataset.active=String(p.active);
- b.style.setProperty('--event-color',d.color);b.innerHTML='<span class="event-icon">'+d.icon+'</span><span><small>'+(p.active?'진행 중':'다음 이벤트')+'</small><strong>'+d.title+'</strong><em>'+eventRange(d,p)+'</em></span><b>이벤트 보기 →</b>';
- b.onclick=()=>{eventPreview=null;tab='events';menu()};parent.prepend(b);
+ b.style.setProperty('--event-color',d.color);b.textContent=(p.active?'진행 중 · ':'다음 이벤트 · ')+d.title+' · '+eventRange(d,p)+' →';
+ b.onclick=()=>{tab='events';menu()};parent.prepend(b);
 }
 function renderEvents(parent){
- const top=document.createElement('div');top.className='event-intro';
- top.innerHTML='<h2>시즌 이벤트 미션</h2><p>이벤트 기간에 미션을 완료하고 보상을 받으세요. 전용 선수는 일반 뽑기에 등장하지 않아요.</p>';parent.append(top);
- if(machineCalendarTest()&&!isAdmin()){const note=document.createElement('p');note.textContent='관리자 달력 테스트 중입니다. 실제 이벤트 보상은 받을 수 없어요.';parent.append(note)}
- if(isAdmin()){const note=document.createElement('p');note.style.color='var(--lime)';note.textContent='관리자: 출석·미션 조건 없이 바로 보상을 받을 수 있어요.';parent.append(note)}
- if(eventPreview){
-  const exit=document.createElement('button');exit.textContent='미리보기 종료';exit.onclick=()=>{eventPreview=null;tab=admin?'admin':'events';menu()};parent.append(exit);
- }
- for(const def of EVENT_DEFS){
-  if(eventPreview&&eventPreview!==def.id)continue;
-   if(!isAdmin()&&!eventPeriod(def).active)continue;
-  const p=eventPeriod(def),pr=eventProgress(p.key),active=p.active&&!eventPreview;
-  const box=document.createElement('section');box.className='event-panel';box.dataset.event=def.id;box.dataset.active=String(p.active&&!eventPreview);box.style.setProperty('--event-color',def.color);box.style.setProperty('--event-accent',def.accent);
-  const head=document.createElement('div');head.className='event-head';
-  head.innerHTML='<span class="event-icon">'+def.icon+'</span><div><h3>'+def.title+'</h3><small>'+eventRange(def,p)+' · '+(def.monthly?'소규모':'시즌 대형')+' · '+(eventPreview?'관리자 미리보기':active?'진행 중':'예정')+'</small></div>';
-  box.append(head);
-  const summary=document.createElement('p');
-  summary.style.cssText='font-size:13px;margin:6px 0 4px;color:var(--mint)';
-  const monthPl=eventPlayers(def,p.key).map(x=>x[0]).join(', ');
-  summary.textContent='현황 · 출석 '+(pr.days?.length||0)+'일 · '+pr.wins+'승 · '+pr.goals+'골 · '+pr.played+'경기'+(def.monthly?' · 이달 선수 '+monthPl:'');
-  box.append(summary);
-  const check=document.createElement('button'),today=eventDayKey(gameNow()),checked=pr.days.includes(today);
-  check.className='event-check';
-  const canCheck=isAdmin()?(!checked&&!live):(active&&!checked&&!live&&!machineCalendarTest());
-  check.disabled=!canCheck;
-  check.textContent=checked?'오늘 출석 완료':(isAdmin()?'[관리자] 출석 · ':'오늘 출석하기 · ')+checkInCoins(def)+'코인';
-  check.onclick=()=>eventCheckIn(def.id);box.append(check);
-  const missions=document.createElement('div');missions.className='event-missions';
-  for(const m of missionsFor(def)){
-   const value=missionValue(pr,m)||0,done=value>=m.target,claimed=!!pr.claims[m.id];
-   const rewardParts=[];
-   if(m.coins)rewardParts.push(' '+m.coins+'코인');
-   if(m.player!==undefined&&m.player!==null){const pl=eventPlayers(def,p.key)[m.player];if(pl)rewardParts.push(' '+pl[0]+(def.monthly?' · SR':' · L'))}
-   const reward=rewardParts.join(' + ')||'보상';
+ const title=document.createElement('h2');title.textContent='시즌 이벤트';parent.append(title);
+ for(const d of EVENT_DEFS){
+  const p=eventPeriod(d),pr=eventProgress(p.key),box=document.createElement('section');box.className='event-panel';
+  box.dataset.event=d.id;box.dataset.active=String(p.active);box.style.setProperty('--event-color',d.color);
+  const head=document.createElement('h3');head.textContent=d.title+' · '+(p.active?'진행 중':'예정');box.append(head);
+  const date=document.createElement('p');date.textContent=eventRange(d,p);box.append(date);
+  const check=document.createElement('button');check.className='event-check';
+  const checked=pr.days.includes(eventDayKey(gameNow()));
+  check.textContent=checked?'오늘 출석 완료':'출석 보상 '+checkInCoins(d)+'코인';
+  check.disabled=!p.active||checked||live||admin||machineCalendarTest();check.onclick=()=>eventCheckIn(d.id);box.append(check);
+  for(const m of missionsFor(d)){
+   const value=missionValue(pr,m),done=value>=m.target,claimed=!!pr.claims[m.id];
    const row=document.createElement('div');row.className='mission-row';
-   const text=document.createElement('div');text.className='mission-text';
-   const pct=Math.min(100,Math.round(value/m.target*100));
-   text.innerHTML='<strong>'+m.label+'</strong><small>보상 · '+reward+'</small><div class="mission-track"><i style="width:'+pct+'%"></i></div><small>'+value+' / '+m.target+(done?' · 완료':' · 진행 '+pct+'%')+'</small>';
-   const take=document.createElement('button');
-   take.textContent=claimed?'수령 완료':(isAdmin()||done)?'보상 받기':'진행 중';
-   const canTake=isAdmin()?(!claimed&&!live):(!claimed&&done&&active&&!live&&!machineCalendarTest());
-   take.disabled=!canTake;take.onclick=()=>claimEvent(def.id,m.id);
-   row.append(text,take);missions.append(row);
-  }
-  box.append(missions);
-  if(isAdmin()){
-   const all=document.createElement('button');all.className='event-check';
-   all.textContent='[관리자] 이 이벤트 보상 전부 받기 (선수 포함)';
-   all.onclick=()=>claimAllEventRewards(def.id);
-   box.append(all);
+   const label=document.createElement('span'),player=m.player!==undefined?eventPlayers(d,p.key)[m.player]:null;
+   label.textContent=m.label+' · '+(m.coins?m.coins+'코인':player?.[0]||'선수')+' · '+Math.min(value,m.target)+'/'+m.target;
+   const take=document.createElement('button');take.textContent=claimed?'수령 완료':done?'보상 받기':'진행 중';
+   take.disabled=claimed||!done||!p.active||live||admin||machineCalendarTest();take.onclick=()=>claimEvent(d.id,m.id);
+   row.append(label,take);box.append(row);
   }
   parent.append(box);
  }
 }
-function eventAdminControls(parent){
- const h=document.createElement('h3');h.textContent='이벤트 미리보기';parent.append(h);
- for(const [id,label] of [['christmas',' 화면 꾸미기 미리보기'],['halloween',' 화면 꾸미기 미리보기'],['birthday',' 화면 꾸미기 미리보기'],[null,'꾸미기 미리보기 끄기']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{festPreview=id;window.festRefresh()};parent.append(b)}
- for(const def of EVENT_DEFS){const b=document.createElement('button');b.textContent=def.icon+' '+def.title;
-  b.onclick=()=>{eventPreview=def.id;tab='events';menu()};parent.append(b)}
-}
 
-// Calendar settings follow the device clock unless an administrator is testing.
 function autoSeason(){
  const selected=machineSeason(),ids=['spring','summer','autumn','winter'];
  return selected==='auto'?[3,3,0,0,0,1,1,1,2,2,2,3][gameNow().getMonth()]:ids.indexOf(selected);
 }
 function autoSeasonName(){return ['봄','여름','가을','겨울'][autoSeason()]}
 let festPreview=null;
-function autoFestival(){return null}
+function autoFestival(){return EVENT_DEFS.find(d=>!d.monthly&&eventPeriod(d).active)?.id||null}
 const festivalNames={christmas:'크리스마스',halloween:'할로윈',birthday:'개발자 생일'};
 function festivalIllustration(id){
  let art='';
@@ -1098,11 +1023,11 @@ let hemi,sunL,turfM,turfBase,starP,fallG,fallM,fallA,fallK=0;
 // name, sky, sky light, ground light, hemi power, sun colour, sun power, exposure, grass tint
 const SEASONS=[[' 봄',0x9fdcff,0xffffff,0x6fbf5a,.85,0xfff6e0,1,1.15,'rgba(170,255,90,.16)'],[' 여름',0x050b18,0x9dbbff,0x06180c,.4,0xffffff,1.35,1.3,'rgba(0,25,5,.38)'],[' 가을',0xff9a55,0xffd0a0,0x4a2a10,.65,0xffa04a,1.15,1.15,'rgba(255,130,20,.24)'],[' 겨울',0xb8cce0,0xdfeeff,0x8899aa,.8,0xcfe2ff,.75,1,'rgba(155,190,196,.12)']];
 const season=()=>autoSeason();
-function menu(){document.body.dataset.screen=tab;syncAutoTheme(); refreshProfile();const v=$('view');v.innerHTML='';$('info').textContent=`보유 ${data.coin>1e20?'∞ ':data.coin}코인. ${news}`;news='';
+function menu(){if(tab==='admin'&&!globalAdmin)tab='home';document.body.dataset.screen=tab;syncAutoTheme(); refreshProfile();const v=$('view');v.innerHTML='';$('info').textContent=`보유 ${data.coin>1e20?'∞ ':data.coin}코인. ${news}`;news='';
  document.querySelectorAll('#tabs button').forEach(b=>b.className=b.dataset.t==tab?'on':'');
  $('go').textContent=live?'경기로 돌아가기':'경기 시작';
  $('cupBtn').style.display=live?'none':'';$('cupBtn').textContent=' 월드컵 '+(data.wc&&!data.wc.over?ROUNDS[data.wc.r]+' vs '+wcFoe():'새 대회 시작');
- syncEventTab();if(tab=='events'){if(!canSeeEvents()){tab='home';return menu()}renderEvents(v);return} if(tab=='home'){v.innerHTML='<div class="feature-grid"><button class="feature" data-open="team"><i>01</i><strong>선수단 편성</strong><small>포메이션과 드림팀 구성</small></button><button class="feature" data-open="shop"><i>02</i><strong>선수 팩</strong><small>카드를 열고 전력 강화</small></button><button class="feature" data-open="rank"><i>03</i><strong>랭킹</strong><small>승리하고 등급 올리기</small></button><button class="feature" data-open="wc"><i>04</i><strong>월드컵</strong><small>세계 무대에 도전</small></button></div>';v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{tab=b.dataset.open;menu()});return} 
+ syncEventTab();if(tab=='events'){if(!canSeeEvents()){tab='home';return menu()}renderEvents(v);return} if(tab=='home'){v.innerHTML='<div class="feature-grid"><button class="feature" data-open="team"><i>01</i><strong>선수단 편성</strong><small>포메이션과 드림팀 구성</small></button><button class="feature" data-open="shop"><i>02</i><strong>선수 팩</strong><small>카드를 열고 전력 강화</small></button><button class="feature" data-open="rank"><i>03</i><strong>랭킹</strong><small>승리하고 등급 올리기</small></button><button class="feature" data-open="wc"><i>04</i><strong>월드컵</strong><small>세계 무대에 도전</small></button></div>';v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{tab=b.dataset.open;menu()});eventHomeBanner(v);return} 
  if(tab=='wc'){v.innerHTML=wcView();return}
  if(tab=='rank'){const r=rec(),k=TIERS.filter(t=>r.rp>=t[0]).length-1,next=TIERS[k+1];
   v.innerHTML=`<h2>${TIERS[k][1]} ${r.rp}점</h2><p>${next?next[1]+'까지 '+(next[0]-r.rp)+'점':'최고 등급!'}<br>${r.w}승 ${r.d}무 ${r.l}패, 현재 ${r.streak}연승 (최고 ${r.best})</p><h3>명경기 TOP 10</h3><p>${r.log.map((g,i)=>`${i+1}. ${g.t} (${g.d})`).join('<br>')||'아직 기록이 없어요.'}</p><h3>득점 랭킹</h3><p>${Object.entries(r.scorers).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([n,c],i)=>`${i+1}. ${n} ${c}골`).join('<br>')||'아직 골이 없어요.'}</p>`;renderCloudLeaderboard(v);return}
@@ -1640,13 +1565,6 @@ onkeydown=e=>{if(!playing)return;if(e.code=='Space'||e.code.startsWith('Arrow'))
 onkeyup=e=>{keys[e.code]=0;if(e.code=='Space')release()};
 
 // Local practice controls. This code never grants database permissions.
-function showAdminTab(){
- if(!globalAdmin)return;
- admin=true;
- if(!$('adminTab')){const b=document.createElement('button');b.id='adminTab';b.dataset.t='admin';b.textContent='관리자';
-  b.onclick=()=>{tab='admin';sel=null;menu()};$('tabs').append(b)}
- tab='admin';sel=null;menu();
-}
 function normalizeMachine(p){
  const d=defaultMachine();if(!p||typeof p!=='object')return d;
  const choices={season:['auto','spring','summer','autumn','winter'],weather:['auto','none','snow','leaves','confetti'],
@@ -1665,8 +1583,8 @@ function globalNotice(message){
  const el=document.getElementById('globalStatus');if(el){el.textContent=message;el.hidden=!message}
 }
 async function refreshGlobalRole(){
- globalAdmin=false;if(!cloudSession)return false;
- try{globalAdmin=(await cloudRequest('/rest/v1/rpc/arena_admin_status','POST',{},await cloudToken()))===true}
+ globalAdmin=false;if(!adminSessionToken)return false;
+ try{globalAdmin=(await cloudRequest('/rest/v1/rpc/arena_session_status','POST',{p_token:adminSessionToken}))===true}
  catch(e){globalAdmin=false}
  return globalAdmin;
 }
@@ -1690,13 +1608,13 @@ async function loadGlobalSettings(){
  finally{settingsLoading=false}
 }
 async function publishGlobalSettings(next,expected){
- if(!globalAdmin||!cloudSession)throw Error('온라인 관리자 로그인이 필요합니다.');
+ if(!globalAdmin||!adminSessionToken)throw Error('관리자 비밀번호를 다시 입력하세요.');
  if(!expected)throw Error('공통 설정을 먼저 불러오세요.');
  if(settingsWrite)throw Error('설정을 저장하고 있습니다.');
  settingsWrite=true;
  try{
-  const rows=await cloudRequest('/rest/v1/rpc/arena_update_settings','POST',
-   {p_settings:next,p_revision:expected},await cloudToken());
+  const rows=await cloudRequest('/rest/v1/rpc/arena_update_with_token','POST',
+   {p_token:adminSessionToken,p_settings:next,p_revision:expected});
   if(!rows?.[0])throw Error('다른 관리자가 설정을 변경했습니다. 서버 설정을 다시 불러오세요.');
   adoptGlobalSettings(rows[0]);globalNotice('');return settingsRevision;
  }finally{settingsWrite=false}
@@ -1708,23 +1626,42 @@ function setupGlobalSettings(){
  setInterval(()=>{if(!document.hidden)loadGlobalSettings()},20000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadGlobalSettings();refreshGlobalRole()}});
 }
+function showAdminTab(){
+ if(!globalAdmin)return;
+ admin=true;tab='admin';sel=null;menu();
+}
 function addAdminClaim(container,msg,modal){
- const form=document.createElement('form');form.className='admin-claim';
- form.innerHTML='<label>관리자 초대 코드<input type="password" name="invite" autocomplete="off" required minlength="32" maxlength="32"></label><button type="submit">이 계정에 관리자 연결</button>';
- container.append(form);
+ const b=document.createElement('button');b.type='button';b.textContent='관리자 비밀번호 입력';
+ b.onclick=()=>{modal.hidden=true;openAdminGate()};container.append(b);
+}
+async function openAdminGate(){
+ if(live){alert('경기를 마친 뒤 관리자 메뉴를 열어 주세요.');return}
+ if(adminSessionToken){await refreshGlobalRole();if(globalAdmin){showAdminTab();return}}
+ let modal=document.getElementById('adminGate');
+ if(!modal){modal=document.createElement('div');modal.id='adminGate';modal.className='modal';modal.hidden=true;document.body.append(modal)}
+ modal.innerHTML='<div class="dialog" role="dialog" aria-modal="true" aria-label="관리자 로그인"><button class="close" type="button" id="gateClose">×</button><h2>관리자 로그인</h2>'+
+  '<form id="gateForm"><label>관리자 비밀번호<input name="password" type="password" inputmode="numeric" autocomplete="off" required minlength="12" maxlength="12"></label><button type="submit">관리자 열기</button></form>'+
+  '<p id="gateMessage" role="status"></p></div>';
+ modal.hidden=false;document.getElementById('gateClose').onclick=()=>modal.hidden=true;
+ const form=document.getElementById('gateForm'),msg=document.getElementById('gateMessage');
+ form.elements.password.focus();
  form.onsubmit=async e=>{
-  e.preventDefault();const input=form.elements.invite,token=input.value.trim();input.value='';
-  msg.textContent='관리자 권한 확인 중…';
+  e.preventDefault();const pw=form.elements.password.value;form.elements.password.value='';msg.textContent='확인 중…';
   try{
-   const ok=await cloudRequest('/rest/v1/rpc/arena_claim_admin','POST',{p_token:token},await cloudToken());
-   if(!ok)throw Error('초대 코드가 틀렸거나 이미 사용되었습니다.');
-   await refreshGlobalRole();if(!globalAdmin)throw Error('관리자 권한을 다시 확인하세요.');
-   modal.hidden=true;openOnlineAdmin();
+   const result=await cloudRequest('/rest/v1/rpc/arena_open_admin','POST',{p_password:pw});
+   if(result==='limited')throw Error('시도 횟수를 초과했습니다. 15분 후 다시 시도하세요.');
+   if(typeof result!=='string'||!(/^[0-9a-f]{64}$/).test(result))throw Error('비밀번호를 확인하세요.');
+   adminSessionToken=result;
+   await refreshGlobalRole();if(!globalAdmin)throw Error('관리자 권한을 확인할 수 없습니다.');
+   modal.hidden=true;showAdminTab();
   }catch(err){msg.textContent=err.message}
  };
 }
+function setupAdminEntry(){
+ document.getElementById('adminEntry').onclick=openAdminGate;
+}
 
-setupCloud(); handleAuthRedirect(); setupGlobalSettings();
+setupCloud(); handleAuthRedirect(); setupGlobalSettings(); setupAdminEntry();
 </script><style>.modal{backdrop-filter:none!important}</style>
 <style>#pkBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:8;padding:14px 22px;border:0;border-radius:999px;background:linear-gradient(90deg,#ffd000,#ff5a36);color:#160a00;font-weight:800;white-space:nowrap;box-shadow:0 0 24px #ffb000}
 #pkBox{position:fixed;inset:0;z-index:20;background:#040816f5;color:#fff;text-align:center;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 10px 20px}#pkBox canvas{width:100%;max-width:380px;border-radius:16px;touch-action:none}#pkBox button{padding:10px 28px;border:0;border-radius:999px;font-weight:800;margin-top:10px}</style>
