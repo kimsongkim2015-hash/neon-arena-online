@@ -222,7 +222,7 @@ button{font-family:system-ui,'Malgun Gothic',sans-serif;font-weight:600;border-r
 .machine-panel{background:#16232c;border-color:#3b505b}
 .machine-form fieldset{background:#111d26}
 #msg{text-shadow:0 2px 6px #000;color:#e6e1cb}
-</style></head><body>
+</style><style>.card:focus:not(:focus-visible){outline:none}.card.sel{outline:none;box-shadow:none}#heroPlayer{cursor:default}.admin-claim{display:grid;gap:8px}.admin-claim label{display:grid;gap:4px}</style></head><body>
 <div id="hud"></div><button id="who"> 선수</button><button id="quit"> 포기</button><button id="subBtn"> 교체</button><div id="subs"></div><button id="var"> VAR 요청</button><div id="msg"></div>
 <canvas id="radar" width="144" height="216"></canvas><div id="pad"><div id="knob"></div></div>
 <div id="btns"><button id="pass">패스</button><button id="short">숏킥</button><button id="long">롱킥</button><button id="tackle">태클</button><button id="sprint">질주</button><button id="bump">몸싸움</button><button id="shoot">슛</button><button id="skill">개인기</button></div>
@@ -254,7 +254,7 @@ button{font-family:system-ui,'Malgun Gothic',sans-serif;font-weight:600;border-r
           <g fill="#55c69a" opacity=".19"><path d="M0 206l680-21v15L0 237z"/><path d="M0 277l680-56v25L0 320z"/></g>
           <g fill="none" stroke="#b0fbd4" stroke-opacity=".6" stroke-width="2"><path d="M0 192l680-26M0 303l680-92M265 175l145 155"/><ellipse cx="325" cy="230" rx="96" ry="21" transform="rotate(-5 325 230)"/></g>
           <ellipse cx="468" cy="297" rx="102" ry="12" fill="#032b26" opacity=".7"/>
-          <g id="heroPlayer" role="button" tabindex="0" aria-label="축구 선수" stroke-linecap="round" stroke-linejoin="round">
+          <g id="heroPlayer" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
             <rect x="360" y="55" width="215" height="235" fill="transparent" pointer-events="all"/>
             <path d="M456 177l-25 49-51 43" stroke="#0a2035" stroke-width="22" fill="none"/>
             <path d="M431 226l-51 43" stroke="#44d1ae" stroke-width="13"/>
@@ -291,17 +291,6 @@ button{font-family:system-ui,'Malgun Gothic',sans-serif;font-weight:600;border-r
     <div id="view"></div>
     <details><summary>조작법 보기</summary><p>선수를 누른 뒤 다른 선수를 누르면 자리를 바꿔요.<br>키보드: 방향키 이동, Z 태클, N 몸싸움, C 개인기, X 패스, 골키퍼 V 롱킥, B 숏킥, Shift 질주, 스페이스 길게 눌러 슛 충전</p><p>모바일에서는 화면의 이동 패드와 동작 버튼을 사용하세요.</p></details>
   </main>
-</div>
-<div id="codeModal" class="modal" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
-    <button id="closeCode" class="close" aria-label="닫기">×</button>
-    <h2 id="codeTitle">코드 입력</h2>
-    <form id="codeForm">
-      <label>접근 코드<input id="codeInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required placeholder="숫자 코드 입력"></label>
-      <div class="modal-actions"><button class="accent" type="submit">확인</button></div>
-    </form>
-    <p id="codeMessage" role="status"></p>
-  </div>
 </div>
 <div id="profileModal" class="modal" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
@@ -388,6 +377,7 @@ refreshProfile();
 </script>
 <script>
 // Supabase Auth and versioned cloud saves. Only the publishable key is in the client.
+let globalAdmin=false,settingsRevision=0,settingsLoading=false,settingsWrite=false;
 const CLOUD_URL='https://zyzssmfsevekpjawlerr.supabase.co';
 const CLOUD_KEY='sb_publishable_qMzliJn_BF_uu0I4qGikVg_m0fIB9N0';
 const CLOUD_SESSION='neonArena.cloud.session.v1';
@@ -463,13 +453,7 @@ async function loadCloudOnStart(){
  }catch(e){cloudVersion=Number(cloudMeta().version||0);cloudReady=true;cloudStatus('오프라인 · 변경은 이 기기에 보관됩니다.')}
  cloudReady=true;refreshProfile();
 }
-function openOnlineAdmin(){
- if(!cloudAdminVerified)return;
- admin=true;
- if(!$('adminTab')){const b=document.createElement('button');b.id='adminTab';b.dataset.t='admin';b.textContent='관리자';
-  b.onclick=()=>{eventPreview=null;tab='admin';menu()};$('tabs').append(b)}
- tab='admin';menu();
-}
+function openOnlineAdmin(){if(globalAdmin)showAdminTab()}
 const authReturnUrl=()=>location.origin+location.pathname;
 async function cloudMail(kind,email){if(!email)throw Error('이메일을 먼저 입력하세요.');const q='?redirect_to='+encodeURIComponent(authReturnUrl());
  await cloudRequest('/auth/v1/'+(kind==='reset'?'recover':'resend')+q,'POST',kind==='reset'?{email}:{type:'signup',email})}
@@ -516,8 +500,9 @@ function setupCloud(){
  document.querySelector('.statusline').after(status);
  refreshProfile=()=>{const b=document.getElementById('profileBtn');if(b)b.textContent=cloudSession?'◉ '+cloudName():'◉ 온라인 계정'};
  const modal=document.getElementById('profileModal');
- document.getElementById('profileBtn').onclick=()=>{
+ document.getElementById('profileBtn').onclick=async()=>{
   if(live){alert('진행 중인 경기를 마친 뒤 계정을 바꿀 수 있어요.');return}
+  if(cloudSession)await refreshGlobalRole();
   const dialog=modal.querySelector('.dialog');
   dialog.innerHTML='<button id="cloudClose" class="close" aria-label="닫기">×</button><div class="eyebrow">CLOUD PLAYER</div><h2>온라인 계정</h2>'+
    (cloudSession?'<p id="cloudAccountInfo"></p><div class="modal-actions"><button id="cloudSync">지금 동기화</button><button id="cloudLogout">로그아웃</button></div><div id="cloudResolve" class="modal-actions"></div>':
@@ -530,7 +515,8 @@ function setupCloud(){
    document.getElementById('cloudSync').onclick=async()=>{if(cloudConflict){msg.textContent='먼저 저장 충돌을 해결하세요.';return}
     if(!cloudReady){msg.textContent='연결을 확인하고 새로고침하세요.';return}await pushCloudSave();msg.textContent=document.getElementById('cloudStatus').textContent};
    document.getElementById('cloudLogout').onclick=cloudSignOut;
-   if(cloudAdminVerified){const b=document.createElement('button');b.textContent='관리자 열기';b.onclick=()=>{modal.hidden=true;openOnlineAdmin()};document.getElementById('cloudResolve').append(b)}
+   if(globalAdmin){const b=document.createElement('button');b.textContent='공통 관리자 열기';b.onclick=()=>{modal.hidden=true;openOnlineAdmin()};document.getElementById('cloudResolve').append(b)}
+   else addAdminClaim(document.getElementById('cloudResolve'),msg,modal);
    if(cloudConflict)for(const [t,v] of [['클라우드 기록 사용',false],['이 기기 기록 사용',true]]){
     const b=document.createElement('button');b.textContent=t;b.onclick=()=>resolveCloudConflict(v);document.getElementById('cloudResolve').append(b)}
   }else modal.querySelectorAll('[data-mail]').forEach(b=>b.onclick=async()=>{try{await cloudMail(b.dataset.mail,document.querySelector('#cloudForm [name=email]').value.trim());msg.textContent='메일을 보냈어요. 메일함을 확인하세요.'}catch(e){msg.textContent=e.message}});
@@ -663,7 +649,7 @@ function eventCheckIn(id){
  try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}
  news=(adminFree?'[관리자] ':'')+'출석 완료! +'+coins+'코인';menu();
 }
-const isAdmin=()=>admin||cloudAdminVerified;
+const isAdmin=()=>admin||globalAdmin;
 const canSeeEvents=()=>false; // 항상 이벤트 탭 표시 (예정 이벤트 포함)
 function syncEventTab(){document.getElementById("eventTab")?.remove()}
 function eventRecord(win,draw){return;
@@ -917,26 +903,7 @@ function defaultMachine(){
  return {clock:'',clockOffset:null,season:'auto',festival:'auto',weather:'auto',quality:'auto',crowd:true,
   brightness:1,volume:1,duration:120,level:'auto'};
 }
-const MACHINE_KEY='neonArena.machine.v2';
-function loadMachine(){
- const d=defaultMachine();
- try{
-  const p=JSON.parse(localStorage.getItem(MACHINE_KEY)||'null');if(!p||typeof p!=='object')return d;
-  const allowed={season:['auto','spring','summer','autumn','winter'],weather:['auto','none','snow','leaves','confetti'],
-   quality:['auto','low','balanced','high'],level:['auto','0','1','2','3']};
-  for(const [k,values] of Object.entries(allowed))if(values.includes(p[k]))d[k]=p[k];
-  if([60,120,180,240].includes(p.duration))d.duration=p.duration;
-  if(typeof p.crowd==='boolean')d.crowd=p.crowd;
-  if(Number.isFinite(p.brightness))d.brightness=Math.max(.6,Math.min(1.4,p.brightness));
-  if(Number.isFinite(p.volume))d.volume=Math.max(0,Math.min(1.5,p.volume));
-  if(typeof p.clock==='string'&&p.clock&&Number.isFinite(Date.parse(p.clock))&&Number.isFinite(p.clockOffset)){
-   d.clock=p.clock;d.clockOffset=p.clockOffset;
-  }
- }catch(e){}
- return d;
-}
-function persistMachine(){try{localStorage.setItem(MACHINE_KEY,JSON.stringify(machine));return true}catch(e){return false}}
-let machine=loadMachine(),currentMatchDuration=120;
+let machine=defaultMachine(),currentMatchDuration=120;
 function gameNow(){return machine.clockOffset!==null?new Date(Date.now()+machine.clockOffset):new Date()}
 function machineSeason(){return machine.season}
 function machineFestival(){return 'auto'}
@@ -948,7 +915,7 @@ function machineAffectsMatch(){
  return (machine.clockOffset!==null||machine.season!=='auto'||
   machine.weather!=='auto'||machine.duration!==120||machine.level!=='auto');
 }
-function resetMachine(){machine=defaultMachine();return persistMachine()}
+
 function applyMachineVisuals(){
  if(!ren||!scene)return;
  const m=machine,q=m.quality;
@@ -975,53 +942,56 @@ function refreshMachineRuntime(){
 }
 function renderMachineControls(parent){
  const wrap=document.createElement('section');wrap.className='machine-panel';
- wrap.innerHTML='<div class="machine-heading"><div><small>ADMIN SYSTEM</small><h3>게임 시스템 제어</h3></div><span>기기 설정</span></div><p>설정은 이 브라우저에 저장되며 관리자 화면을 닫아도 유지됩니다. 달력이나 경기 규칙을 변경한 경기는 랭킹에 기록되지 않습니다.</p>';
+ wrap.innerHTML='<div class="machine-heading"><div><small>SERVER SETTINGS</small><h3>공통 게임 설정</h3></div><span>전체 사용자</span></div><p>서버에 적용하면 연결된 모든 사용자의 게임에 약 20초 이내 반영됩니다. 경기 규칙을 변경한 경기는 랭킹에 기록되지 않습니다.</p>';
+ if(!globalAdmin){wrap.append('온라인 관리자 로그인이 필요합니다.');parent.append(wrap);return}
  const form=document.createElement('form');form.className='machine-form';
- const group=(title)=>{
-  const f=document.createElement('fieldset'),l=document.createElement('legend');l.textContent=title;f.append(l);form.append(f);return f;
- };
- const field=(g,label,input)=>{const l=document.createElement('label');l.append(document.createTextNode(label),input);g.append(l);return input};
+ let expected=settingsRevision;
+ const group=title=>{const el=document.createElement('fieldset'),l=document.createElement('legend');l.textContent=title;el.append(l);form.append(el);return el};
+ const field=(g,label,el)=>{const l=document.createElement('label');l.append(document.createTextNode(label),el);g.append(l);return el};
  const select=(g,key,label,options)=>{
   const el=document.createElement('select');el.name=key;
   for(const [v,t] of options){const o=document.createElement('option');o.value=v;o.textContent=t;el.append(o)}
-  el.value=String(machine[key]);return field(g,label,el);
+  el.value=String(machine[key]);field(g,label,el);
  };
  const input=(g,key,label,type,props={})=>{
   const el=document.createElement('input');el.name=key;el.type=type;Object.assign(el,props);
-  if(type==='checkbox')el.checked=machine[key];else el.value=machine[key];
-  return field(g,label,el);
+  if(type==='checkbox')el.checked=machine[key];else el.value=machine[key];field(g,label,el);
  };
- const calendar=group('달력 · 시즌');
- input(calendar,'clock','테스트 날짜와 시간 (비우면 자동)','datetime-local');
+ const calendar=group('달력과 계절');
+ input(calendar,'clock','테스트 시간 (비우면 자동)','datetime-local');
  select(calendar,'season','계절',[['auto','자동'],['spring','봄'],['summer','여름'],['autumn','가을'],['winter','겨울']]);
-
-
- const graphics=group('경기장 · 그래픽');
+ const graphics=group('경기장과 소리');
  select(graphics,'quality','화질',[['auto','자동'],['low','성능 우선'],['balanced','균형'],['high','고화질']]);
- select(graphics,'weather','날씨 효과',[['auto','자동'],['none','없음'],['snow','눈'],['leaves','낙엽'],['confetti','색종이']]);
+ select(graphics,'weather','날씨',[['auto','자동'],['none','없음'],['snow','눈'],['leaves','낙엽'],['confetti','색종이']]);
  input(graphics,'crowd','관중 표시','checkbox');
- input(graphics,'brightness','밝기','range',{min:0.6,max:1.4,step:0.05});
- input(graphics,'volume','전체 음량','range',{min:0,max:1.5,step:0.05});
- const match=group('경기 규칙');
- select(match,'duration','경기 시간',[['60','60초'],['120','120초'],['180','180초'],['240','240초']]);
- select(match,'level','상대 난이도',[['auto','선수단 설정'],['0','쉬움'],['1','보통'],['2','어려움'],['3','전설']]);
+ input(graphics,'brightness','밝기','range',{min:.6,max:1.4,step:.05});
+ input(graphics,'volume','전체 음량','range',{min:0,max:1.5,step:.05});
+ const rules=group('경기 규칙');
+ select(rules,'duration','경기 시간',[['60','60초'],['120','120초'],['180','180초'],['240','240초']]);
+ select(rules,'level','상대 난이도',[['auto','선수단 설정'],['0','쉬움'],['1','보통'],['2','어려움'],['3','전설']]);
  const actions=document.createElement('div');actions.className='machine-actions';
- const apply=document.createElement('button');apply.type='submit';apply.textContent='설정 적용';
- const reset=document.createElement('button');reset.type='button';reset.textContent='자동 설정 복원';
- reset.onclick=()=>{if(!admin)return;const saved=resetMachine();refreshMachineRuntime();news=saved?'자동 설정을 저장했습니다.':'자동 설정을 이번 실행에 적용했습니다.';menu()};
- actions.append(apply,reset);form.append(actions);
- form.onsubmit=e=>{
-  e.preventDefault();if(!admin)return;
-  const f=new FormData(form),clock=String(f.get('clock')||''),offset=clock?new Date(clock).getTime()-Date.now():null;
-  if(offset!==null&&!Number.isFinite(offset)){news='날짜와 시간을 확인해 주세요.';return menu()}
-  const was=machineAffectsMatch();
-  machine={clock,clockOffset:offset,season:f.get('season')||'auto',festival:'auto',weather:f.get('weather')||'auto',
-   quality:f.get('quality')||'auto',crowd:f.has('crowd'),brightness:Number(f.get('brightness'))||1,volume:Number(f.get('volume')??1),
-   duration:Number(f.get('duration'))||120,level:f.get('level')||'auto'};
-  if(live&&(was||machineAffectsMatch()))dirty=true;
-  const saved=persistMachine();refreshMachineRuntime();news=saved?'이 기기에 설정을 저장하고 적용했습니다.':'저장할 수 없어 이번 실행에만 적용했습니다.';menu();
+ const apply=document.createElement('button');apply.type='submit';apply.textContent='전체 적용';
+ const reset=document.createElement('button');reset.type='button';reset.textContent='전체 자동 설정 복원';
+ const reload=document.createElement('button');reload.type='button';reload.textContent='서버 설정 불러오기';
+ const status=document.createElement('p');status.setAttribute('role','status');status.textContent='서버 설정 번호 '+expected;
+ actions.append(apply,reset,reload);form.append(actions,status);wrap.append(form);parent.append(wrap);
+ const submit=async next=>{
+  if(!confirm('모든 사용자의 설정을 변경할까요?'))return;
+  apply.disabled=reset.disabled=true;status.textContent='서버에 저장 중…';
+  try{expected=await publishGlobalSettings(next,expected);news='전체 설정 적용 완료 · 설정 번호 '+expected;menu()}
+  catch(e){status.textContent=e.message}
+  finally{apply.disabled=reset.disabled=false}
  };
- wrap.append(form);parent.append(wrap);
+ form.onsubmit=e=>{
+  e.preventDefault();const f=new FormData(form),clock=String(f.get('clock')||'');
+  const offset=clock?(clock===machine.clock?machine.clockOffset:new Date(clock).getTime()-Date.now()):null;
+  if(offset!==null&&(!Number.isFinite(offset)||Math.abs(offset)>315576000000)){status.textContent='테스트 시간을 확인하세요.';return}
+  submit({clock,clockOffset:offset,season:f.get('season'),festival:'auto',weather:f.get('weather'),
+   quality:f.get('quality'),crowd:f.has('crowd'),brightness:Number(f.get('brightness')),volume:Number(f.get('volume')),
+   duration:Number(f.get('duration')),level:f.get('level')});
+ };
+ reset.onclick=()=>submit(defaultMachine());
+ reload.onclick=async()=>{await loadGlobalSettings();menu()};
 }
 
 const $=id=>document.getElementById(id),R=Math.random,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -1032,7 +1002,7 @@ try{const d=JSON.parse(localStorage.getItem(profileKey()));if(d&&d.own)data=d}ca
 if(data.reset!==1){data.own=[P('조현우','R',70,'GK'),P('황희찬','R',71,'F'),P('이재성','R',70,'F'),P('황인범','R',70,'F'),P('조규성','R',68,'F'),P('설영우','R',67,'F')];data.line=[0,1,2,3,4,5];data.subs=[];data.form='4-3-3';data.posv=0;data.boost=false;data.reset=1;try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}}
 const save=()=>{if(admin)return;try{localStorage.setItem(profileKey(),JSON.stringify(data))}catch(e){}queueCloudSave()};
 let admin=false,rival=76,combo=0,playing=false,live=false,tab='home',sel=null,news='';
-function card(p,on,fn,role){const b=document.createElement('button');b.className='card '+p.g+(on?' sel':'');
+function card(p,on,fn,role){const b=document.createElement('button');b.className='card '+p.g;
  b.innerHTML=`<b>${p.o}</b>${p.n}<br>${PN[posOf(p)]}${role&&role!==PN[posOf(p)]?' ':''}<br>${{R:'일반',SR:'희귀',L:'전설'}[p.g]}`;if(p.event)b.insertAdjacentHTML('beforeend','<small class="event-tag">이벤트 전용</small>');b.onclick=fn;return b}
 function row(list,parent){const d=document.createElement('div');d.className='row';list.forEach(x=>d.append(x));parent.append(d)}
 const rank=p=>({L:2,SR:1,R:0}[p.g])*1000+p.o;let used=0;
@@ -1670,86 +1640,91 @@ onkeydown=e=>{if(!playing)return;if(e.code=='Space'||e.code.startsWith('Arrow'))
 onkeyup=e=>{keys[e.code]=0;if(e.code=='Space')release()};
 
 // Local practice controls. This code never grants database permissions.
-function practiceHash(code){
- const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
- 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
- 0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
- 0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
- 0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
- 0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
- 0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
- 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
- const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
- const w=new Uint32Array(64),ror=(x,n)=>(x>>>n)|(x<<(32-n));
- for(let i=0;i<code.length;i++)w[i>>2]|=code.charCodeAt(i)<<(24-(i%4)*8);
- w[code.length>>2]|=0x80<<(24-(code.length%4)*8);w[15]=code.length*8;
- for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2];
-  w[i]=(w[i-16]+(ror(x,7)^ror(x,18)^(x>>>3))+w[i-7]+(ror(y,17)^ror(y,19)^(y>>>10)))>>>0}
- let [a,b,c,d,e,f,g,h]=H;
- for(let i=0;i<64;i++){
-  const t1=(h+(ror(e,6)^ror(e,11)^ror(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0;
-  const t2=((ror(a,2)^ror(a,13)^ror(a,22))+((a&b)^(a&c)^(b&c)))>>>0;
-  h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+function showAdminTab(){
+ if(!globalAdmin)return;
+ admin=true;
+ if(!$('adminTab')){const b=document.createElement('button');b.id='adminTab';b.dataset.t='admin';b.textContent='관리자';
+  b.onclick=()=>{tab='admin';sel=null;menu()};$('tabs').append(b)}
+ tab='admin';sel=null;menu();
+}
+function normalizeMachine(p){
+ const d=defaultMachine();if(!p||typeof p!=='object')return d;
+ const choices={season:['auto','spring','summer','autumn','winter'],weather:['auto','none','snow','leaves','confetti'],
+  quality:['auto','low','balanced','high'],level:['auto','0','1','2','3']};
+ for(const [k,values] of Object.entries(choices))if(values.includes(p[k]))d[k]=p[k];
+ if([60,120,180,240].includes(p.duration))d.duration=p.duration;
+ if(typeof p.crowd==='boolean')d.crowd=p.crowd;
+ if(Number.isFinite(p.brightness))d.brightness=Math.max(.6,Math.min(1.4,p.brightness));
+ if(Number.isFinite(p.volume))d.volume=Math.max(0,Math.min(1.5,p.volume));
+ if(typeof p.clock==='string'&&p.clock&&Number.isFinite(p.clockOffset)&&Math.abs(p.clockOffset)<=315576000000){
+  d.clock=p.clock;d.clockOffset=p.clockOffset;
  }
- return [a,b,c,d,e,f,g,h].map((v,i)=>((v+H[i])>>>0).toString(16).padStart(8,'0')).join('');
+ return d;
+}
+function globalNotice(message){
+ const el=document.getElementById('globalStatus');if(el){el.textContent=message;el.hidden=!message}
+}
+async function refreshGlobalRole(){
+ globalAdmin=false;if(!cloudSession)return false;
+ try{globalAdmin=(await cloudRequest('/rest/v1/rpc/arena_admin_status','POST',{},await cloudToken()))===true}
+ catch(e){globalAdmin=false}
+ return globalAdmin;
+}
+function adoptGlobalSettings(row){
+ if(!row||!Number.isSafeInteger(Number(row.revision)))throw Error('공통 설정 응답이 올바르지 않습니다.');
+ const rev=Number(row.revision);if(rev<1)throw Error('공통 설정 번호가 올바르지 않습니다.');
+ if(rev<=settingsRevision)return;
+ const was=machineAffectsMatch();
+ machine=normalizeMachine(row.settings);settingsRevision=rev;
+ if(live&&(was||machineAffectsMatch()))dirty=true;
+ refreshMachineRuntime();
+}
+async function loadGlobalSettings(){
+ if(settingsLoading||settingsWrite)return;
+ settingsLoading=true;
+ try{
+  const rows=await cloudRequest('/rest/v1/arena_settings?id=eq.true&select=settings,revision');
+  if(!rows?.[0])throw Error('공통 설정을 찾을 수 없습니다.');
+  adoptGlobalSettings(rows[0]);globalNotice('');
+ }catch(e){globalNotice(settingsRevision?'공통 설정 연결 끊김 · 마지막 설정 사용 중':'공통 설정 연결 실패 · 기본 설정 사용 중')}
+ finally{settingsLoading=false}
+}
+async function publishGlobalSettings(next,expected){
+ if(!globalAdmin||!cloudSession)throw Error('온라인 관리자 로그인이 필요합니다.');
+ if(!expected)throw Error('공통 설정을 먼저 불러오세요.');
+ if(settingsWrite)throw Error('설정을 저장하고 있습니다.');
+ settingsWrite=true;
+ try{
+  const rows=await cloudRequest('/rest/v1/rpc/arena_update_settings','POST',
+   {p_settings:next,p_revision:expected},await cloudToken());
+  if(!rows?.[0])throw Error('다른 관리자가 설정을 변경했습니다. 서버 설정을 다시 불러오세요.');
+  adoptGlobalSettings(rows[0]);globalNotice('');return settingsRevision;
+ }finally{settingsWrite=false}
+}
+function setupGlobalSettings(){
+ const el=document.createElement('div');el.id='globalStatus';el.className='cloud-status';el.hidden=true;
+ document.querySelector('.statusline').after(el);
+ loadGlobalSettings();refreshGlobalRole();
+ setInterval(()=>{if(!document.hidden)loadGlobalSettings()},20000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadGlobalSettings();refreshGlobalRole()}});
+}
+function addAdminClaim(container,msg,modal){
+ const form=document.createElement('form');form.className='admin-claim';
+ form.innerHTML='<label>관리자 초대 코드<input type="password" name="invite" autocomplete="off" required minlength="32" maxlength="32"></label><button type="submit">이 계정에 관리자 연결</button>';
+ container.append(form);
+ form.onsubmit=async e=>{
+  e.preventDefault();const input=form.elements.invite,token=input.value.trim();input.value='';
+  msg.textContent='관리자 권한 확인 중…';
+  try{
+   const ok=await cloudRequest('/rest/v1/rpc/arena_claim_admin','POST',{p_token:token},await cloudToken());
+   if(!ok)throw Error('초대 코드가 틀렸거나 이미 사용되었습니다.');
+   await refreshGlobalRole();if(!globalAdmin)throw Error('관리자 권한을 다시 확인하세요.');
+   modal.hidden=true;openOnlineAdmin();
+  }catch(err){msg.textContent=err.message}
+ };
 }
 
-const practiceCodeHash='034844abaa7cdeef68b13dcc080ed4a7a5f5bcc82f3babc79cf4091ab05b74e4';
-let codeBuffer='',codeTimer,playerTaps=0,tapTimer,codeChecking=false;
-function atHome(){
- return !live&&document.body.dataset.screen==='home'&&$('draft').style.display!=='none'&&$('profileModal').hidden;
-}
-async function unlockArenaCode(code){
- if(!atHome()||codeChecking)return false;
- codeChecking=true;
- try{
-  if(!/^\d{12}$/.test(code))return false;
-  const hex=practiceHash(code);
-  if(hex!==practiceCodeHash||!atHome())return false;
-  admin=true;
-  if(!$('adminTab')){
-   const b=document.createElement('button');b.id='adminTab';b.dataset.t='admin';b.textContent='관리자';
-   b.onclick=()=>{eventPreview=null;tab='admin';sel=null;menu()};$('tabs').append(b);
-  }
-  $('codeModal').hidden=true;$('codeInput').value='';
-  tab='admin';sel=null;menu();return true;
- }finally{codeChecking=false}
-}
-document.addEventListener('keydown',async e=>{
- if(!atHome()||!$('codeModal').hidden||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select'))return;
- if(!/^\d$/.test(e.key)){if(e.key==='Escape')codeBuffer='';return}
- clearTimeout(codeTimer);codeBuffer=(codeBuffer+e.key).slice(-12);
- codeTimer=setTimeout(()=>codeBuffer='',5000);
- if(codeBuffer.length===12){const code=codeBuffer;codeBuffer='';try{await unlockArenaCode(code)}catch(err){console.warn(err.message)}}
-});
-function openCodeEntry(){
- if(!atHome())return;
- $('codeModal').hidden=false;$('codeInput').value='';$('codeMessage').textContent='';$('codeInput').focus();
-}
-function closeCodeEntry(){$('codeModal').hidden=true;$('codeInput').value='';$('heroPlayer').focus()}
-function tapPlayer(){
- if(!atHome())return;
- clearTimeout(tapTimer);playerTaps++;tapTimer=setTimeout(()=>playerTaps=0,1800);
- if(playerTaps>=3){playerTaps=0;openCodeEntry()}
-}
-$('heroPlayer').addEventListener('click',tapPlayer);
-$('heroPlayer').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapPlayer()}});
-$('closeCode').onclick=closeCodeEntry;
-$('codeModal').addEventListener('click',e=>{if(e.target===$('codeModal'))closeCodeEntry()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('codeModal').hidden)closeCodeEntry()});
-$('codeForm').onsubmit=async e=>{
- e.preventDefault();
- try{
-  if(!await unlockArenaCode($('codeInput').value.trim())){
-   $('codeMessage').textContent='코드가 일치하지 않아요.';$('codeInput').select();
-  }
- }catch(err){$('codeMessage').textContent=err.message}
-};
-
-function showAdminTab(){admin=true;if(!$('adminTab')){const b=document.createElement('button');b.id='adminTab';b.dataset.t='admin';b.textContent='관리자';b.onclick=()=>{eventPreview=null;tab='admin';sel=null;menu()};$('tabs').append(b)}tab='admin';sel=null;menu()}
-function openAdmin(){if(live){alert('경기를 마친 뒤 열 수 있어요.');return}if(admin||cloudAdminVerified)return showAdminTab();tab='home';sel=null;menu();openCodeEntry()}
-setupCloud();
-handleAuthRedirect();
+setupCloud(); handleAuthRedirect(); setupGlobalSettings();
 </script><style>.modal{backdrop-filter:none!important}</style>
 <style>#pkBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:8;padding:14px 22px;border:0;border-radius:999px;background:linear-gradient(90deg,#ffd000,#ff5a36);color:#160a00;font-weight:800;white-space:nowrap;box-shadow:0 0 24px #ffb000}
 #pkBox{position:fixed;inset:0;z-index:20;background:#040816f5;color:#fff;text-align:center;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 10px 20px}#pkBox canvas{width:100%;max-width:380px;border-radius:16px;touch-action:none}#pkBox button{padding:10px 28px;border:0;border-radius:999px;font-weight:800;margin-top:10px}</style>
