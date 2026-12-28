@@ -675,6 +675,7 @@ function eventPeriod(def,now=gameNow()){
  if(def.monthly){
   let start=new Date(y,m,1);
   if(now>=endOf(start))start=new Date(y,m+1,1);
+  if(forced)start=new Date(y,m,1);
   const end=endOf(start),key=def.id+':'+start.getFullYear()+'-'+(start.getMonth()+1);
   return {start,end,key,active:forced||(now>=start&&now<end)};
  }
