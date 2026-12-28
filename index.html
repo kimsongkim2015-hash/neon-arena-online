@@ -211,17 +211,51 @@ body[data-festival="birthday"] .hero{border-color:#9e6397}
 
 </style>
 <style>.cloud-status{font-size:12px;color:#80d7c2;margin:-8px 0 12px}.cloud-status:empty{display:none}</style><style>
-:root{--mint:#83b9b0;--lime:#b6c8a0;--ink:#e6edf0;--line:#354854}
-#draft{background:linear-gradient(155deg,#182a35,#101a23 60%,#0d151c)}
-button{font-family:system-ui,'Malgun Gothic',sans-serif;font-weight:600;border-radius:7px}
-.card{clip-path:none;border:1px solid #52626c;border-radius:8px;box-shadow:none}
-.R{background:linear-gradient(150deg,#364957,#24333e)}
-.SR{background:linear-gradient(150deg,#43566b,#273644)}
-.L{background:linear-gradient(150deg,#746440,#403821);box-shadow:none}
-.sel,.on{outline:2px solid #a6c9c2}
-.machine-panel{background:#16232c;border-color:#3b505b}
-.machine-form fieldset{background:#111d26}
-#msg{text-shadow:0 2px 6px #000;color:#e6e1cb}
+:root{--bg:#08121f;--panel:#112333;--line:#2b4354;--lime:#b9f34f;--mint:#62e6c5;--muted:#a2b7c5;--ink:#edf5f7}
+#draft{background:radial-gradient(ellipse at 90% 0%,#184155 0,transparent 42%),linear-gradient(150deg,#102536,#08121f 68%)}
+.topbar{background:linear-gradient(100deg,#0b1928ed,#102637e8);border-color:#365565}
+.crest{background:linear-gradient(145deg,#d5ff79,#87d947);filter:drop-shadow(0 3px 8px #82dc4a40)}
+.hero{min-height:320px;border-color:#365b6b;background:linear-gradient(115deg,#163445,#0c1d2b 72%);box-shadow:0 14px 38px #020b153d,inset 0 1px #b7e6f01c}
+.hero-art{width:66%}
+.hero-art svg{filter:saturate(1.08)}
+.hero-art:after{background:linear-gradient(90deg,#143142 0%,#14314270 15%,transparent 42%)}
+.hero-copy{padding:36px 38px}
+.hero h1{letter-spacing:-.065em;text-shadow:0 3px 18px #020b1680}
+.hero h1 em{color:var(--lime);text-shadow:0 0 24px #a7f34d35}
+.hero p{color:#c2d6df}
+#go{background:linear-gradient(135deg,#d3ff78,#a8ed40);border:1px solid #d5ff8c;box-shadow:0 4px 20px #a8ed4038}
+#tabs{gap:3px;border-color:#355367;flex-wrap:wrap}
+#tabs button{border:0;border-bottom:3px solid transparent;transition:background .18s,color .18s}
+#tabs button:hover{color:var(--ink);background:#68dcc910}
+#tabs button.on{color:var(--lime);border-color:var(--lime);background:#b9f34f0e}
+#adminEntry{margin-left:auto}
+#adminEntry:not(.on){color:#b7c8d1}
+.feature-grid{gap:14px}
+#view button.feature:not(.card){position:relative;overflow:hidden;min-height:136px;padding:18px;border:1px solid #345164;border-radius:14px;
+ background:linear-gradient(140deg,#1b3446,#102233);box-shadow:inset 0 1px #b9e9ff12,0 5px 14px #030c1725}
+#view button.feature:not(.card):hover{border-color:#62cdb8;background:linear-gradient(140deg,#234556,#142a3b)}
+.feature:after{content:"";position:absolute;width:100px;height:100px;right:-34px;top:-37px;border:1px solid #73d9c329;border-radius:50%;box-shadow:0 0 0 13px #75dfc509,0 0 0 26px #75dfc507;pointer-events:none}
+.feature i{width:32px;height:32px;display:grid;place-items:center;font-size:0;color:var(--mint);border:1px solid #3b6b73;border-radius:9px;background:#1a4148}
+.feature i:before{content:"";width:19px;height:19px;background:currentColor;mask:var(--feature-icon) center/contain no-repeat;-webkit-mask:var(--feature-icon) center/contain no-repeat}
+.feature[data-open=team]{--feature-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='M3 12h18M9 3v4H3m12 14v-4h6'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
+.feature[data-open=shop]{--feature-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10'/%3E%3C/svg%3E")}
+.feature[data-open=rank]{--feature-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 20h16M7 17v-5m5 5V8m5 9V4'/%3E%3C/svg%3E")}
+.feature[data-open=wc]{--feature-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M7 4h10v6a5 5 0 0 1-10 0zm0 2H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4m-5 2v5m-5 0h10'/%3E%3C/svg%3E")}
+.feature strong{font-size:19px;letter-spacing:-.035em}.feature small{color:#a8bdc9}
+.R{background:linear-gradient(145deg,#41677e,#213c50)}
+.SR{background:linear-gradient(145deg,#4769a0,#25375c)}
+.L{background:linear-gradient(145deg,#9b7835,#514021);box-shadow:0 2px 14px #e8b94a21}
+.card{border:1px solid #ffffff32;border-radius:10px;clip-path:none}
+.event-banner,.event-panel{border-color:var(--event-color,#426378);background:linear-gradient(130deg,#1d3445,#112333)}
+.machine-panel,.dialog{background:linear-gradient(145deg,#172b3b,#101e2b);border-color:#39576a}
+@media(max-width:700px){
+ .hero{min-height:270px}.hero-copy{padding:22px 18px}.hero-art{width:76%}
+ #tabs{gap:0}#tabs button{flex:1 0 auto;padding:10px 9px;font-size:13px}
+ #adminEntry{margin-left:0}.feature-grid{gap:8px}
+ #view button.feature:not(.card){min-height:112px;padding:11px}
+ .feature strong{font-size:16px}.feature i{width:27px;height:27px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 </style><style>.card:focus:not(:focus-visible){outline:none}.card.sel{outline:none;box-shadow:none}#heroPlayer{cursor:default}.admin-claim{display:grid;gap:8px}.admin-claim label{display:grid;gap:4px}</style></head><body>
 <div id="hud"></div><button id="who"> 선수</button><button id="quit"> 포기</button><button id="subBtn"> 교체</button><div id="subs"></div><button id="var"> VAR 요청</button><div id="msg"></div>
 <canvas id="radar" width="144" height="216"></canvas><div id="pad"><div id="knob"></div></div>
@@ -254,6 +288,37 @@ button{font-family:system-ui,'Malgun Gothic',sans-serif;font-weight:600;border-r
           <g fill="#55c69a" opacity=".19"><path d="M0 206l680-21v15L0 237z"/><path d="M0 277l680-56v25L0 320z"/></g>
           <g fill="none" stroke="#b0fbd4" stroke-opacity=".6" stroke-width="2"><path d="M0 192l680-26M0 303l680-92M265 175l145 155"/><ellipse cx="325" cy="230" rx="96" ry="21" transform="rotate(-5 325 230)"/></g>
           <ellipse cx="468" cy="297" rx="102" ry="12" fill="#032b26" opacity=".7"/>
+          <g aria-hidden="true" pointer-events="none">
+ <defs>
+  <linearGradient id="beamLight" x1="0" y1="0" x2=".1" y2="1">
+   <stop stop-color="#d2fff2" stop-opacity=".27"/><stop offset="1" stop-color="#58cfc2" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="fieldShine" x1="0" y1="0" x2="1" y2="1">
+   <stop stop-color="#9cfbd9" stop-opacity=".22"/><stop offset="1" stop-color="#36bba4" stop-opacity="0"/>
+  </linearGradient>
+ </defs>
+ <g fill="url(#beamLight)">
+  <path d="M247 43l-69 135 156-16-68-120z"/>
+  <path d="M493 49l-82 125 169-12-68-111z"/>
+  <path d="M643 71l-57 98 94 4V78z"/>
+ </g>
+ <g fill="#e0fff2" opacity=".9">
+  <path d="M243 39l43-3 1 5-43 4z"/><path d="M487 43l48 3-1 5-48-3z"/>
+ </g>
+ <g stroke="#77c6c1" stroke-width="1" opacity=".35" fill="none">
+  <path d="M0 113Q335 59 680 102M0 135Q335 91 680 123M0 155Q335 117 680 143"/>
+  <path d="M80 102l-2 51m95-62-2 52m98-60-1 52m106-57 1 53m108-51 2 53m103-46 4 54"/>
+ </g>
+ <path d="M0 218l680-42v12L0 248z" fill="url(#fieldShine)"/>
+ <g stroke="#aff4db" stroke-width=".85" opacity=".35" fill="none">
+  <path d="M0 250l680-53M0 326l680-102M352 174l91 156"/>
+ </g>
+ <g transform="translate(609 128)">
+  <path d="M0 0l52 3v13L0 13z" fill="#102b39" stroke="#5a9e9e" stroke-width="1"/>
+  <path d="M5 4l41 2M5 8l29 2" stroke="#70dbc2" stroke-width="1.3" opacity=".8"/>
+ </g>
+</g>
+
           <g id="heroPlayer" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
             <rect x="360" y="55" width="215" height="235" fill="transparent" pointer-events="all"/>
             <path d="M456 177l-25 49-51 43" stroke="#0a2035" stroke-width="22" fill="none"/>
