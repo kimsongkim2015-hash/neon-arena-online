@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8">
+<html lang="ko"><head><meta charset="utf-8"><meta name="arena-build" content="20261229-event-controls-1">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>드래프트 풋살 3D · Neon Arena</title>
 <meta name="claude:search" content="선수와 골키퍼를 카드로 뽑아 직접 뛰는 3D 5대5 축구 게임. 조명 켜진 야간 경기장에서 패스, 충전 슛, 태클, 질주를 터치나 키보드로 조작한다.">
@@ -668,13 +668,15 @@ function missionsFor(def){return def.monthly?MONTHLY_MISSIONS:EVENT_MISSIONS}
 function checkInCoins(def){return def.monthly?100:200}
 let eventPreview=null;
 function eventPeriod(def,now=gameNow()){
+ if(!eventEnabled(def))return {start:now,end:now,key:def.id+':disabled',active:false};
+ const forced=machineFestival()===def.id;
  const y=now.getFullYear(),m=now.getMonth();
  const endOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+def.days);
  if(def.monthly){
   let start=new Date(y,m,1);
   if(now>=endOf(start))start=new Date(y,m+1,1);
   const end=endOf(start),key=def.id+':'+start.getFullYear()+'-'+(start.getMonth()+1);
-  return {start,end,key,active:now>=start&&now<end};
+  return {start,end,key,active:forced||(now>=start&&now<end)};
  }
  // Try this year and previous year so late-Dec events still active in early Jan
  let start=new Date(y,def.month,def.day), end=endOf(start);
@@ -684,7 +686,7 @@ function eventPeriod(def,now=gameNow()){
  }
  if(now>=end){start=new Date(y+1,def.month,def.day);end=endOf(start)}
  const key=def.id+':'+start.getFullYear();
- return {start,end,key,active:now>=start&&now<end};
+ return {start,end,key,active:forced||(now>=start&&now<end)};
 }
 function eventDate(d){return (d.getMonth()+1)+'월 '+d.getDate()+'일'}
 function eventRange(def,p){
@@ -785,7 +787,7 @@ function autoSeason(){
 function autoSeasonName(){return ['봄','여름','가을','겨울'][autoSeason()]}
 let festPreview=null;
 function autoFestival(){const forced=machineFestival();return forced==='auto'?(EVENT_DEFS.find(d=>!d.monthly&&eventPeriod(d).active)?.id||null):forced==='none'?null:forced}
-const festivalNames={christmas:'크리스마스',halloween:'할로윈',birthday:'개발자 생일'};
+const festivalNames={monthly:'월초 축제',christmas:'크리스마스',halloween:'할로윈',birthday:'개발자 생일'};
 function festivalIllustration(id){
  let art='';
  if(id==='christmas'){
@@ -897,6 +899,7 @@ let machine=defaultMachine(),currentMatchDuration=120;
 function gameNow(){return machine.clockOffset!==null?new Date(Date.now()+machine.clockOffset):new Date()}
 function machineSeason(){return machine.season}
 function machineFestival(){return machine.festival}
+function eventEnabled(def){const mode=machineFestival();return mode==='auto'||(mode!=='none'&&mode===def.id)}
 function machineCalendarTest(){return machine.clockOffset!==null}
 function machineLevel(){return machine.level!=='auto'?Number(machine.level):null}
 function machineMatchSeconds(){return machine.duration}
@@ -950,7 +953,7 @@ function renderMachineControls(parent){
  const calendar=group('달력과 계절');
 
  select(calendar,'season','계절',[['auto','자동'],['spring','봄'],['summer','여름'],['autumn','가을'],['winter','겨울']]);
- select(calendar,'festival','이벤트',[['auto','자동'],['none','없음'],['christmas','크리스마스'],['halloween','할로윈'],['birthday','개발자 생일']]);
+ select(calendar,'festival','이벤트',[['auto','자동'],['none','없음'],['christmas','크리스마스'],['halloween','할로윈'],['birthday','개발자 생일'],['monthly','월초 축제']]);
  const graphics=group('경기장과 소리');
  select(graphics,'quality','화질',[['auto','자동'],['low','성능 우선'],['balanced','균형'],['high','고화질']]);
  select(graphics,'weather','날씨',[['auto','자동'],['none','없음'],['snow','눈'],['leaves','낙엽'],['confetti','색종이']]);
@@ -1626,7 +1629,7 @@ function normalizeMachine(p){
  const choices={season:['auto','spring','summer','autumn','winter'],weather:['auto','none','snow','leaves','confetti'],
   quality:['auto','low','balanced','high'],level:['auto','0','1','2','3']};
  for(const [k,values] of Object.entries(choices))if(values.includes(p[k]))d[k]=p[k];
- if(['auto','none','christmas','halloween','birthday'].includes(p.festival))d.festival=p.festival;
+ if(['auto','none','christmas','halloween','birthday','monthly'].includes(p.festival))d.festival=p.festival;
  if([60,120,180,240].includes(p.duration))d.duration=p.duration;
  if(typeof p.crowd==='boolean')d.crowd=p.crowd;
  if(Number.isFinite(p.brightness))d.brightness=Math.max(.6,Math.min(1.4,p.brightness));
@@ -1719,6 +1722,19 @@ function setupAdminEntry(){
 }
 
 setupCloud(); handleAuthRedirect(); setupGlobalSettings(); setupAdminEntry();
+const ARENA_BUILD='20261229-event-controls-1';
+async function checkArenaBuild(){
+ if(document.hidden)return;
+ try{const r=await fetch(location.pathname,{cache:'no-store'});if(!r.ok)return;
+ const html=await r.text(),m=html.match(/<meta name="arena-build" content="([^"]+)">/);
+ if(m&&m[1]!==ARENA_BUILD){
+  let n=document.getElementById('buildNotice');
+  if(!n){n=document.createElement('button');n.id='buildNotice';n.textContent='새 업데이트가 있습니다 · 눌러서 적용';n.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;background:#163b65;padding:12px';n.onclick=()=>location.reload();document.body.append(n)}
+ }
+ }catch(e){}
+}
+if(location.protocol==='http:'||location.protocol==='https:'){checkArenaBuild();setInterval(checkArenaBuild,30000);document.addEventListener('visibilitychange',checkArenaBuild)}
+
 </script><style>.modal{backdrop-filter:none!important}</style>
 <style>#pkBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:8;padding:14px 22px;border:0;border-radius:999px;background:linear-gradient(90deg,#ffd000,#ff5a36);color:#160a00;font-weight:800;white-space:nowrap;box-shadow:0 0 24px #ffb000}
 #pkBox{position:fixed;inset:0;z-index:20;background:#040816f5;color:#fff;text-align:center;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 10px 20px}#pkBox canvas{width:100%;max-width:380px;border-radius:16px;touch-action:none}#pkBox button{padding:10px 28px;border:0;border-radius:999px;font-weight:800;margin-top:10px}</style>
