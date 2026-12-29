@@ -951,12 +951,12 @@ function renderMachineControls(parent){
  async function loadCode(force=false){
   if(edited&&!force)return;
   if(edited&&!confirm('수정 내용을 지우고 원본을 다시 불러올까요?'))return;
-  try{const r=await fetch(location.href.split('#')[0],{cache:'no-store'});if(!r.ok)throw Error();const t=await r.text();if(!/<html[\\s>]/i.test(t))throw Error();editor.value=t;edited=false;status.textContent='원본 코드 불러오기 완료';}
+  try{const r=await fetch(location.href.split('#')[0],{cache:'no-store'});if(!r.ok)throw Error();const t=await r.text();if(!/<html[\s>]/i.test(t))throw Error();editor.value=t;edited=false;status.textContent='원본 코드 불러오기 완료';}
   catch(e){status.textContent='원본 파일을 읽을 수 없습니다. 배포된 웹사이트에서 열어 주세요.'}
  }
  load.onclick=()=>loadCode(true);
  saveCode.onclick=()=>{
-  const t=editor.value;if(!/<html[\\s>]/i.test(t)||!/<\\/html>/i.test(t)){status.textContent='완전한 HTML 코드인지 확인하세요.';return}
+  const t=editor.value;if(!/<html[\s>]/i.test(t)||!/<\/html>/i.test(t)){status.textContent='완전한 HTML 코드인지 확인하세요.';return}
   const blob=new Blob([t],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download='Neon-Arena-Edited.html';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent='수정된 HTML 파일 저장 요청 완료';
  };
